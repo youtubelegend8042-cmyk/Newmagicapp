@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Magic Studio | Voice & Listen</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&family=Monoton&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+        body { background: #0b0b14; color: white; text-align: center; overflow-x: hidden; }
+
+        /* --- LOGIN SYSTEM --- */
+        #authOverlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0b0b14; z-index: 9999; display: flex; align-items: center; justify-content: center; }
+        .auth-card { background: #1e1e2f; padding: 30px; border-radius: 20px; width: 90%; max-width: 400px; border: 1px solid #7000ff; }
+        .auth-input { width: 100%; background: #0b0b14; border: 1px solid #444; color: white; padding: 12px; border-radius: 10px; margin-bottom: 15px; }
+        .auth-btn { width: 100%; background: linear-gradient(135deg, #00dbde, #fc00ff); color: white; border: none; padding: 12px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+
+        /* --- APP UI --- */
+        .user-profile-bar { background: #1e1e2f; padding: 15px; display: none; align-items: center; justify-content: space-between; border-bottom: 1px solid #333; }
+        .avatar { width: 45px; height: 45px; background: #fc00ff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid #fff; }
+        #appContent { display: none; }
+        header { background: linear-gradient(135deg, #00dbde, #fc00ff); padding: 20px; border-bottom-left-radius: 30px; border-bottom-right-radius: 30px; }
+        .main-container { padding: 15px; max-width: 500px; margin: auto; }
+
+        /* --- PREVIEW & CHAT AREA --- */
+        .preview-box { 
+            width: 100%; height: 400px; background: #161625; border-radius: 20px; 
+            margin: 10px 0; border: 2px solid #333; position: relative; 
+            display: flex; align-items: center; justify-content: center; overflow: hidden; 
+        }
+        #outputImg, #outputVid { width: 100%; height: 100%; object-fit: contain; display: none; }
+        
+        #chatResponse {
+            position: absolute; width: 94%; height: 90%; background: rgba(10, 10, 20, 0.95);
+            border-radius: 15px; padding: 15px; display: none; overflow-y: auto;
+            text-align: left; font-size: 14px; z-index: 10; border: 1px solid #fc00ff;
+            color: #efefef; line-height: 1.5;
+        }
+
+        /* SPEAKER BUTTON CSS */
+        .speak-btn {
+            position: sticky; top: 0; float: right; background: #fc00ff;
+            border: none; color: white; padding: 5px 10px; border-radius: 8px;
+            cursor: pointer; font-size: 16px; box-shadow: 0 0 10px rgba(252, 0, 255, 0.5);
+        }
+
+        .prompt-panel { background: #1e1e2f; padding: 15px; border-radius: 20px; margin: 10px 0; border: 1px solid #00dbde; position: relative; }
+        .input-wrapper { display: flex; gap: 8px; align-items: center; }
+        .prompt-input { flex: 1; background: #0b0b14; border: 1px solid #444; color: white; padding: 12px; border-radius: 10px; outline: none; }
+        
+        .voice-btn { background: #444; border: none; width: 45px; height: 45px; border-radius: 10px; cursor: pointer; font-size: 18px; color: white; }
+        .send-btn { background: #fc00ff; border: none; width: 45px; height: 45px; border-radius: 10px; cursor: pointer; font-size: 18px; color: white; }
+
+        .btn-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 20px; }
+        .upload-label { background: #00dbde; color: black; padding: 10px 20px; border-radius: 50px; font-weight: 600; cursor: pointer; }
+        .ai-btn { background: #fc00ff; color: #fff; padding: 10px 20px; border-radius: 50px; border: none; cursor: pointer; font-weight: 600; }
+        .del-btn { background: #444; color: white; padding: 10px 20px; border-radius: 50px; border: none; cursor: pointer; }
+
+        #loader { display: none; color: #fc00ff; font-weight: bold; margin-bottom: 10px; }
+        .watermark { position: absolute; bottom: 10px; right: 10px; font-size: 10px; background: rgba(0,0,0,0.5); padding: 3px 8px; border-radius: 5px; z-index: 5; }
+    </style>
+</head>
+<body>
+
+    <div id="authOverlay">
+        <div class="auth-card" id="registerBox" style="display: none;">
+            <h2>Register Profile</h2>
+            <input type="text" id="regFName" class="auth-input" placeholder="First Name">
+            <input type="text" id="regLName" class="auth-input" placeholder="Last Name">
+            <input type="password" id="regPass" class="auth-input" placeholder="Set Password">
+            <button class="auth-btn" onclick="saveProfile()">Create & Open</button>
+        </div>
+        <div class="auth-card" id="loginBox" style="display: none;">
+            <h2>Welcome Back</h2>
+            <p id="greetUser" style="color: #aaa; margin-bottom:10px;"></p>
+            <input type="password" id="loginPass" class="auth-input" placeholder="Enter Password">
+            <button class="auth-btn" onclick="checkLogin()">Unlock App</button>
+            <p onclick="resetApp()" style="font-size: 10px; margin-top: 15px; color: #444; cursor: pointer;">Reset Data</p>
+        </div>
+    </div>
+
+    <div id="appContent">
+        <div class="user-profile-bar" id="topBar">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <div class="avatar" id="userInitial">A</div>
+                <div style="text-align: left;">
+                    <p id="displayFullName" style="font-weight: 600;">User</p>
+                    <p style="font-size: 10px; color: #00dbde;">Active AI Pro</p>
+                </div>
+            </div>
+            <div onclick="location.reload()" style="cursor: pointer;">🔒</div>
+        </div>
+
+        <header>
+            <h1>AI MAGIC STUDIO ✨</h1>
+            <p>Listen, Chat & Create</p>
+        </header>
+
+        <div class="main-container">
+            <div id="loader">AI soch raha hai... 🧠</div>
+
+            <div class="preview-box">
+                <div id="chatResponse"></div>
+                <span id="msg">Mike se bole ya Sawal puchein</span>
+                <img id="outputImg" crossorigin="anonymous">
+                <video id="outputVid" controls loop muted></video>
+                <div class="watermark">Abhishek AI Studio</div>
+            </div>
+
+            <div class="prompt-panel">
+                <div class="input-wrapper">
+                    <button id="voiceBtn" class="voice-btn" onclick="startVoice()">🎙️</button>
+                    <input type="text" id="aiInput" class="prompt-input" placeholder="Sawal likhein ya bolein...">
+                    <button class="send-btn" onclick="processChatAI()">➤</button>
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <label for="mediaInput" class="upload-label">➕ Gallery</label>
+                <input type="file" id="mediaInput" accept="image/*,video/*" style="display:none" onchange="handleUpload(this)">
+                <button class="ai-btn" onclick="generateAIImage()">🎨 Gen Photo</button>
+                <button class="del-btn" onclick="location.reload()">🗑️ Reset</button>
+            </div>
+
+            <div class="btn-row" style="margin-top: 20px;">
+                <button class="upload-label" style="background:#2ed573; color:white; border:none; width: 100%;" onclick="saveMedia()">Download Image ✅</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const GROQ_API_KEY = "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";
+        let lastAIResponse = "";
+
+        // --- VOICE RECOGNITION ---
+        function startVoice() {
+            window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!window.SpeechRecognition) return alert("Browser support nahi karta!");
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'hi-IN';
+            recognition.onresult = (e) => { document.getElementById('aiInput').value = e.results[0][0].transcript; };
+            recognition.start();
+        }
+
+        // --- TEXT TO SPEECH (Bolne wala) ---
+        function speakResponse() {
+            if (!lastAIResponse) return;
+            window.speechSynthesis.cancel(); // Purani aawaz band karne ke liye
+            const utterance = new SpeechSynthesisUtterance(lastAIResponse);
+            utterance.lang = 'hi-IN'; // Hindi voice
+            utterance.rate = 1.0;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // --- AUTH & UI ---
+        window.onload = () => {
+            const user = localStorage.getItem('studio_user');
+            if (!user) document.getElementById('registerBox').style.display = 'block';
+            else {
+                document.getElementById('loginBox').style.display = 'block';
+                document.getElementById('greetUser').innerText = "Hi " + user;
+            }
+        };
+
+        function saveProfile() {
+            const f = document.getElementById('regFName').value;
+            const l = document.getElementById('regLName').value;
+            const p = document.getElementById('regPass').value;
+            if(!f || !p) return alert("Details bhariye!");
+            localStorage.setItem('studio_user', f); localStorage.setItem('studio_last', l); localStorage.setItem('studio_pass', p);
+            unlock(f, l);
+        }
+
+        function checkLogin() {
+            if(document.getElementById('loginPass').value === localStorage.getItem('studio_pass'))
+                unlock(localStorage.getItem('studio_user'), localStorage.getItem('studio_last'));
+            else alert("Galat Password!");
+        }
+
+        function unlock(f, l) {
+            document.getElementById('authOverlay').style.display = 'none';
+            document.getElementById('appContent').style.display = 'block';
+            document.getElementById('topBar').style.display = 'flex';
+            document.getElementById('displayFullName').innerText = f + " " + (l || "");
+            document.getElementById('userInitial').innerText = f[0].toUpperCase();
+        }
+
+        function resetApp() { if(confirm("Sab delete kar dein?")) { localStorage.clear(); location.reload(); } }
+
+        // --- CHAT AI LOGIC ---
+        async function processChatAI() {
+            const query = document.getElementById('aiInput').value;
+            if(!query) return alert("Kuch likhiye!");
+            const loader = document.getElementById('loader');
+            const chatBox = document.getElementById('chatResponse');
+            loader.style.display = "block";
+            chatBox.style.display = "none";
+
+            try {
+                const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${GROQ_API_KEY}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        model: "llama-3.3-70b-versatile",
+                        messages: [{ role: "system", content: "Tumhara naam Abhishek AI hai." }, { role: "user", content: query }]
+                    })
+                });
+                const data = await response.json();
+                if (data.choices && data.choices[0]) {
+                    lastAIResponse = data.choices[0].message.content;
+                    // Jawab ke kone mein Speaker Button jodd rahe hain
+                    chatBox.innerHTML = `<button class="speak-btn" onclick="speakResponse()">🔊 Suniye</button>
+                                         <strong>Jawab:</strong><br><br>${lastAIResponse.replace(/\n/g, "<br>")}`;
+                    chatBox.style.display = "block";
+                    document.getElementById('outputImg').style.display = "none";
+                    document.getElementById('msg').style.display = "none";
+                }
+            } catch (error) { alert("Error!"); }
+            loader.style.display = "none";
+        }
+
+        async function generateAIImage() {
+            const prompt = document.getElementById('aiInput').value;
+            if(!prompt) return alert("Prompt likho!");
+            const loader = document.getElementById('loader');
+            const img = document.getElementById('outputImg');
+            loader.style.display = "block";
+            document.getElementById('chatResponse').style.display = "none";
+            document.getElementById('msg').style.display = "none";
+            const aiUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true`;
+            img.src = aiUrl;
+            img.onload = () => { loader.style.display = "none"; img.style.display = "block"; };
+        }
+
+        function handleUpload(input) {
+            const file = input.files[0];
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('outputImg').src = e.target.result;
+                document.getElementById('outputImg').style.display = "block";
+                document.getElementById('chatResponse').style.display = "none";
+                document.getElementById('msg').style.display = "none";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveMedia() {
+            const img = document.getElementById('outputImg');
+            if(img.src) {
+                const link = document.createElement('a');
+                link.href = img.src; link.download = "Studio.png"; link.click();
+            }
+        }
+    </script>
+</body>
+</html>
